@@ -34,7 +34,12 @@ def parse(text):
         match = re.match(r"^I:\s+(\S.*)$", line)
         if match:
             flush()
-            current["name"] = match.group(1).strip()
+            detail = match.group(1).strip()
+            current["name"] = detail
+            for key in ("Vendor", "Product"):
+                m = re.search(r"(?:^|\s)%s=([0-9A-Fa-f]+)(?:\s|$)" % key, detail)
+                if m:
+                    current[key.lower()] = m.group(1).lower()
         elif line.startswith("N:"):
             current["name"] = line.split("=", 1)[-1].strip(' "')
         else:
