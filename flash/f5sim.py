@@ -14,6 +14,10 @@ import sys
 import uuid
 import zlib
 
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from flash import gpt
 from workshop import candidate, need
 
