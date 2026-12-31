@@ -16,5 +16,17 @@
 !/flash/capture.py
 !/tests/test_deck.py
 !/.gitignore
+!/.gitattributes
+!/build.sh
+!/prepare.sh
+!/linux-snapshot.sh
+!/workshop.py
+!/review.py
+!/play.py
+!/checkpoint.py
+!/rehearse.py
+!/slot.py
+!/touch.py
+!/RUNBOOK.md
 /private/
 **/__pycache__/
