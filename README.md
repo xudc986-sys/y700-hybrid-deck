@@ -51,7 +51,7 @@ python deck.py next --state ../my-state.json
 
 ### 验证范围与状态等级
 
-- `python rehearse.py` 运行 67 项离线测试（61 项 `unittest` + 6 项路线演练）；补充运行 `python -B -m unittest discover -s tests -v` 为 61 项。全部基于合成 GPT、假盘、伪造 transport 与合成日志，不代表整机刷写成功。
+- `python rehearse.py` 运行 71 项离线测试（65 项 `unittest` + 6 项路线演练）；补充运行 `python -B -m unittest discover -s tests -v` 为 65 项。全部基于合成 GPT、假盘、伪造 transport 与合成日志，不代表整机刷写成功。
 - 结果分四类记录：合成离线测试通过 / 脱敏历史离线回放 / 本版实机验证 / 未测。本版仅完成合成离线测试与脚本文本/语法检查；`build.sh`、`prepare.sh` 未实际构建，未连接平板、未刷写、未运行图形应用或真机切槽。
 - 一台 16 + 512 GB、BOE NT36523、Android 16、ZUI 17.5.10.184 的实测范围：保留 Android super，原厂 OTA 后 B 正常、A 不可启动；最终 Armada A 与 Android B 共存。**保留 Android 系统仍经历了清数据。** 扩容前验证过双向切槽与脱线冷启动；扩容后 Android 数据区 20 GiB、Armada 约 436.57 GiB 并进入过 Steam 游戏模式，但返回 B 未完整复测。数字用于复盘，不是推荐分配。
 - 未证明整机救砖、未来 OTA、其他代际/地区/面板/容量兼容。安装前阅读[参考项目与差异](flash/README.md#sources)。不要上传设备转储、私人游戏文件、诊断原文或个人备份。

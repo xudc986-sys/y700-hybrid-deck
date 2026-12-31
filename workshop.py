@@ -176,6 +176,8 @@ def plan(src, gib, dest=None):
     for name, (n, begin, end) in entries.items():
         print(name, "index", n, "bytes", (end-begin+1)*B)
     if dest is None:
+        if gib != 300:
+            print("20 GiB is comparison only; no export candidate; do not write it.")
         return
     need(gib == 300, "20 GiB is comparison only; no in-place migration")
     dest = dest.resolve()

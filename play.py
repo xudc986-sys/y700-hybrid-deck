@@ -125,6 +125,7 @@ if __name__ == "__main__":
         os.environ.pop(key,None)
     try:
         require(not hasattr(os, "getuid") or os.getuid() != 0, "run as desktop user")
+        require(os.name == "posix", "run on the Armada Linux device")
         if args.action == "doctor":
             doctor()
         elif args.action == "memory":
