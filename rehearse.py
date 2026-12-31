@@ -25,6 +25,7 @@ from test_checkpoint import CheckpointTests
 from test_flash import SlotPhases, WorkshopBoundaries, CopiesApksInitBoot, F5Simulation
 from test_optimize import Controller, StoreLog, TimeoutPolicy, PerfCompare, Triage, PlayGuards
 from test_agent import DeckNext, HostCheck, RepositoryHygiene
+from test_deploy import DeployAssets
 
 
 def write_pair(folder,lun,table):

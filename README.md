@@ -48,10 +48,11 @@ python deck.py next --state ../my-state.json
 | `flash/f5sim.py`、`review.py`、`slot.py` | F5 纯文件写入模拟、F5 本机审核清单、F6 槽位方向检查（仅 29 对案例） |
 | `optimize/triage.py`、`storelog.py`、`controller.py`、`perf.py` | 黑屏分层分流、Steam 日志分类、手柄映射判定、内存/PSI 对照 |
 | `play.py`、`touch.py`、`optimize/gestures.py`、`optimize/y700-steam-store-timeout.py` | 游戏模式安卓应用启动器、触控预览、手势识别、可选 Steam 商店超时 |
+| `optimize/y700_gestures.py`、`optimize/bili_*.py`、`optimize/y700-performance.service` | 实机用过的完整触屏手势、wiliwili 本地语音/拼音层与性能用户服务；部署与回退见 [optimize/DEPLOY.md](optimize/DEPLOY.md) |
 
 ### 验证范围与状态等级
 
-- `python rehearse.py` 运行 71 项离线测试（65 项 `unittest` + 6 项路线演练）；补充运行 `python -B -m unittest discover -s tests -v` 为 65 项。全部基于合成 GPT、假盘、伪造 transport 与合成日志，不代表整机刷写成功。
+- `python rehearse.py` 运行 73 项离线测试（67 项 `unittest` + 6 项路线演练）；补充运行 `python -B -m unittest discover -s tests -v` 为 67 项。全部基于合成 GPT、假盘、伪造 transport、合成日志与仓库内自测，不代表整机刷写成功。
 - 结果分四类记录：合成离线测试通过 / 脱敏历史离线回放 / 本版实机验证 / 未测。本版仅完成合成离线测试与脚本文本/语法检查；`build.sh`、`prepare.sh` 未实际构建，未连接平板、未刷写、未运行图形应用或真机切槽。
 - 一台 16 + 512 GB、BOE NT36523、Android 16、ZUI 17.5.10.184 的实测范围：保留 Android super，原厂 OTA 后 B 正常、A 不可启动；最终 Armada A 与 Android B 共存。**保留 Android 系统仍经历了清数据。** 扩容前验证过双向切槽与脱线冷启动；扩容后 Android 数据区 20 GiB、Armada 约 436.57 GiB 并进入过 Steam 游戏模式，但返回 B 未完整复测。数字用于复盘，不是推荐分配。
 - 未证明整机救砖、未来 OTA、其他代际/地区/面板/容量兼容。安装前阅读[参考项目与差异](flash/README.md#sources)。不要上传设备转储、私人游戏文件、诊断原文或个人备份。
