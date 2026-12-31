@@ -1,0 +1,19 @@
+[Unit]
+Description=Apply Armada Performance once after Steam or Plasma starts
+PartOf=gamescope-session-plus@steam.service plasma-workspace.target
+After=gamescope-session-plus@steam.service
+StartLimitIntervalSec=2min
+StartLimitBurst=2
+ConditionFileIsExecutable=/usr/bin/armada-power
+
+[Service]
+# Let Steam or Plasma restore its own settings first without delaying login.
+Type=simple
+ExecStart=/bin/sh -ec 'sleep 12; armada-power profile Performance; armada-power profile | grep -Fx Performance'
+NoNewPrivileges=yes
+RuntimeMaxSec=30
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=gamescope-session-plus@steam.service plasma-workspace.target
