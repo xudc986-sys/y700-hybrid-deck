@@ -1,0 +1,14 @@
+[Unit]
+Description=Y700 Steam Store startup timeout
+PartOf=gamescope-session-plus@steam.service
+Before=gamescope-session-plus@steam.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I -B %h/.local/bin/y700-steam-store-timeout.py
+RuntimeMaxSec=60
+NoNewPrivileges=yes
+Restart=no
+
+[Install]
+WantedBy=gamescope-session-plus@steam.service
