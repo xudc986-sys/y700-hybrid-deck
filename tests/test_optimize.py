@@ -44,6 +44,22 @@ Product=11ff
         doubled = self.TEXT + "\n" + self.TEXT
         self.assertEqual(controller.decide(doubled)[0], "ambiguous")
 
+    def test_real_proc_format_reads_vendor_from_i_line(self):
+        real = "\n".join([
+            "I: Bus=0003 Vendor=045e Product=02e0 Version=0110",
+            'N: Name="Xbox Wireless Controller"',
+            "H: Handlers=event5 js0",
+            "",
+            "I: Bus=0003 Vendor=28de Product=11ff Version=0000",
+            'N: Name="Microsoft X-Box 360 pad 0"',
+            "H: Handlers=event9 js1",
+            "",
+        ])
+        verdict, args, note = controller.decide(real)
+        self.assertEqual(verdict, "match")
+        self.assertEqual(len(args), 4)
+        self.assertIn("revert", note)
+
 
 class StoreLog(unittest.TestCase):
     def test_blocked_store_request(self):
@@ -161,3 +177,15 @@ class PlayGuards(unittest.TestCase):
                 with self.assertRaises(ValueError) as caught:
                     play.android("com.example.app")
                 self.assertIn(str(caught.exception), ("user session", "need game mode Wayland and D-Bus"))
+
+    def test_non_linux_doctor_stops_cleanly(self):
+        import os
+        import subprocess
+        import sys
+        if os.name == "posix":
+            self.skipTest("posix host may have a usable runtime")
+        result = subprocess.run([sys.executable, "-B", "play.py", "doctor"], cwd=ROOT,
+                                capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("STOP doctor", result.stdout)
+        self.assertNotIn("Traceback", result.stdout + result.stderr)

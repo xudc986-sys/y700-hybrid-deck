@@ -1,6 +1,8 @@
 from pathlib import Path
 import hashlib
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -230,6 +232,41 @@ class CopiesApksInitBoot(unittest.TestCase):
 
 
 class F5Simulation(unittest.TestCase):
+    def test_cli_works_when_run_as_script(self):
+        root = Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as t:
+            work = Path(t) / "sim"
+
+            def cli(op):
+                return subprocess.run([sys.executable, "-B", "flash/f5sim.py", op, str(work)],
+                                      cwd=root, capture_output=True, text=True, encoding="utf-8")
+
+            first = cli("prepare")
+            self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+            self.assertNotIn("Traceback", first.stderr)
+            second = cli("apply")
+            self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
+            third = cli("verify")
+            self.assertEqual(third.returncode, 0, third.stdout + third.stderr)
+            self.assertIn("committed", third.stdout)
+
+    def test_plan_20_is_read_only_and_refuses_export(self):
+        root = Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as t:
+            snap = Path(t) / "snap"
+            w.mock_snapshot(snap)
+            read_only = subprocess.run(
+                [sys.executable, "-B", "workshop.py", "plan", str(snap), "--android", "20"],
+                cwd=root, capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(read_only.returncode, 0, read_only.stdout + read_only.stderr)
+            self.assertIn("comparison only", read_only.stdout)
+            out = Path(t) / "export"
+            refused = subprocess.run(
+                [sys.executable, "-B", "workshop.py", "plan", str(snap), "--android", "20", "--export", str(out)],
+                cwd=root, capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(refused.returncode, 2)
+            self.assertFalse(out.exists())
+
     def test_prepare_apply_verify(self):
         with tempfile.TemporaryDirectory() as t:
             work = Path(t) / "sim"
