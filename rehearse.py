@@ -19,6 +19,12 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE/"tests"))
 from test_deck import Tests, android
 from test_gestures import Gestures
+from test_blocks import Blocks
+from test_state import StateClassification, ProbeTransport
+from test_checkpoint import CheckpointTests
+from test_flash import SlotPhases, WorkshopBoundaries, CopiesApksInitBoot, F5Simulation
+from test_optimize import Controller, StoreLog, TimeoutPolicy, PerfCompare, Triage, PlayGuards
+from test_agent import DeckNext, HostCheck, RepositoryHygiene
 
 
 def write_pair(folder,lun,table):

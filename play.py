@@ -51,13 +51,14 @@ def sample():
 
 
 def android(pkg):
-    import fcntl
     require(re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)+",pkg),"package")
     rt = Path(os.environ["XDG_RUNTIME_DIR"])
-    require(rt.is_absolute() and rt.stat().st_uid == os.getuid() and
+    uid = os.getuid() if hasattr(os, "getuid") else rt.stat().st_uid
+    require(rt.is_absolute() and rt.stat().st_uid == uid and
             re.fullmatch(r"/[a-zA-Z0-9_./-]+",str(rt)), "user session")
     require((rt/"gamescope-0").is_socket() and (rt/"bus").is_socket(), "need game mode Wayland and D-Bus")
     require(all(shutil.which(x) for x in ("sway","waydroid")), "missing tools")
+    import fcntl
     sp.run(["systemctl","is-active","--quiet","waydroid-container.service"],check=True,timeout=6)
     lock = (rt/"deck-waydroid.lock").open("a")
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -102,7 +103,7 @@ def android(pkg):
                 pass
         finally:
             try:
-                if child and session(status(),"RUNNING",display):
+                if display and child and session(status(),"RUNNING",display):
                     sp.run(["waydroid","session","stop"],timeout=12,check=True)
             finally:
                 for proc in (child,sway):
@@ -123,7 +124,7 @@ if __name__ == "__main__":
     for key in ("LD_PRELOAD","LD_LIBRARY_PATH","STEAM_COMPAT_DATA_PATH","STEAM_COMPAT_CLIENT_INSTALL_PATH"):
         os.environ.pop(key,None)
     try:
-        require(os.getuid()!=0, "run as desktop user")
+        require(not hasattr(os, "getuid") or os.getuid() != 0, "run as desktop user")
         if args.action == "doctor":
             doctor()
         elif args.action == "memory":

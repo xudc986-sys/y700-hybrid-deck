@@ -1,13 +1,16 @@
 """CN184 offline workshop. No device commands. Never accepts block devices as outputs."""
 import argparse
 import hashlib
+import os
 from pathlib import Path
 import struct
 import sys
 import uuid
+import zipfile
 import zlib
 
 from flash import gpt
+from flash import state
 
 G = 2**30
 B = 4096
@@ -43,7 +46,7 @@ def digest(path):
     return h.hexdigest()
 
 
-def same_files(left, right):
+def same_files(left, right, require_independent=False):
     def files(root):
         need(root.is_dir() and not root.is_symlink(), "invalid backup directory")
         result = {}
@@ -59,12 +62,48 @@ def same_files(left, right):
         return result
     a, b = left.resolve(), right.resolve()
     need(a != b and a not in b.parents and b not in a.parents, "choose independent folders")
+    if require_independent:
+        need(os.stat(a).st_dev != os.stat(b).st_dev,
+             "copies share one medium; use two independent devices")
     src, dst = files(a), files(b)
     need(src and src.keys() == dst.keys(), "missing or extra files")
     for key in src:
         need(not src[key].samefile(dst[key]) and digest(src[key]) == digest(dst[key]), "copy mismatch")
     print("Matching files:", len(src), "bytes:", sum(p.stat().st_size for p in src.values()))
     print("Verify independent media and app-level restore separately.")
+
+
+def apks(folder):
+    """Check a folder of pulled APK files: valid archives, base present, splits kept."""
+    folder = Path(folder)
+    need(folder.is_dir() and not folder.is_symlink(), "apk folder required")
+    files = sorted(p for p in folder.iterdir() if p.suffix.lower() == ".apk")
+    need(all(not p.is_symlink() and p.is_file() for p in files), "regular apk files only")
+    need(files, "no apk files")
+    for p in files:
+        need(p.stat().st_size > 0 and zipfile.is_zipfile(p), "invalid apk archive")
+        with zipfile.ZipFile(p) as z:
+            need("AndroidManifest.xml" in z.namelist()
+                 and z.getinfo("AndroidManifest.xml").file_size > 0, "apk manifest missing")
+    bases = [p for p in files if not p.name.lower().startswith("split_")]
+    splits = [p for p in files if p.name.lower().startswith("split_")]
+    need(len(bases) == 1, "need exactly one base apk with its splits")
+    need(bases[0].name.lower() == "base.apk", "base apk must be named base.apk")
+    print("APK set: 1 base,", len(splits), "splits. Install the whole set with adb install-multiple.")
+    return len(files)
+
+
+def init_boot_pair(stock, patched, stock_digest=STOCK["init_boot.img"]):
+    """Check roles of the original and Magisk-patched init_boot images."""
+    stock = local(stock, 8 * 2**20)
+    patched = local(patched, 8 * 2**20)
+    need(not stock.samefile(patched), "stock and patched must be separate files")
+    need(digest(stock) == stock_digest, "stock init_boot hash mismatch")
+    need(stock.read_bytes()[:8] == b"ANDROID!", "stock is not an Android boot image")
+    need(patched.read_bytes()[:8] == b"ANDROID!", "patched is not an Android boot image")
+    need(digest(patched) != stock_digest, "patched file equals stock; Magisk did not patch")
+    print("init_boot roles ok: stock matches pinned hash; patched differs and is 8 MiB.")
+    return True
 
 
 def decode(table):
@@ -189,23 +228,83 @@ def images(folder, readback=None):
         print("Shape only. Still verify trusted inputs, GRUB, filesystem and service overrides.")
 
 
+def mock_table(lun):
+    """Synthetic UB-style table with random GUIDs for offline rehearsal only."""
+    table = bytearray(128 * (96 if lun == 4 else 32))
+
+    def row(i, name, a, b, flags=0):
+        struct.pack_into("<16s16sQQQ72s", table, 128 * (i - 1), uuid.uuid4().bytes,
+                         uuid.uuid4().bytes, a, b, flags << 48, name.encode("utf-16le"))
+
+    if lun == 0:
+        for i, name in enumerate(NAMES, 1):
+            start = 10 * i if i < 10 else 3500000 + i
+            row(i, name, *{10: (90504, 3498375), 16: (3613096, 123365370)}.get(i, (start, start)))
+    elif lun == 4:
+        for i in range(1, 30):
+            name = {11: "boot", 26: "init_boot"}.get(i, "pair" + str(i))
+            for suffix, n in (("_a", i), ("_b", i + 30)):
+                a, b = {11: (112006, 136581), 41: (454454, 479029),
+                        56: (674870, 676917)}.get(n, (n + 10, n + 10))
+                row(n, name + suffix, a, b, 0x77 if n == 41 else 0x7f if n > 30 else 0xfb)
+    else:
+        row(1, "demo", 6, 99)
+    return bytes(table)
+
+
+def mock_pair(lun, disk_id=None, table=None):
+    disk_id = disk_id or uuid.uuid4().bytes
+    table = table or mock_table(lun)
+    end = LUN_END[lun]
+    result = {}
+    for kind, secondary in (("main", False), ("backup", True)):
+        head = bytearray(struct.pack("<8sIIIIQQQQ16sQIII", b"EFI PART", 65536, 92, 0, 0,
+            end if secondary else 1, 1 if secondary else end, 6, end - 5, disk_id,
+            end - 4 if secondary else 2, len(table) // 128, 128, zlib.crc32(table)))
+        struct.pack_into("<I", head, 16, zlib.crc32(head))
+        h, data = bytes(head).ljust(4096, b"\0"), table.ljust(16384, b"\0")
+        result["gpt_%s%d.bin" % (kind, lun)] = data + h if secondary else bytes(4096) + h + data
+    return result
+
+
+def mock_bytes():
+    result = {}
+    for lun in range(6):
+        result.update(mock_pair(lun))
+    return result
+
+
+def mock_snapshot(folder):
+    folder = Path(folder)
+    need(not folder.exists() and not folder.is_symlink(), "new folder required")
+    folder.mkdir(mode=0o700)
+    for name, data in mock_bytes().items():
+        (folder / name).write_bytes(data)
+    return folder
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     sub = cli.add_subparsers(dest="op", required=True)
-    for key in ("copies","stock","plan","compare","images"):
+    for key in ("copies","stock","plan","compare","images","mock","apks","initboot"):
         p = sub.add_parser(key)
         p.add_argument("folder", type=Path)
         if key in ("plan","compare"):
             p.add_argument("--android", type=int, choices=(20,300), default=300)
         if key in ("copies","compare"):
             p.add_argument("other", type=Path)
+        if key == "copies":
+            p.add_argument("--allow-same-media", action="store_true",
+                           help="rehearsal only; real backups need two independent devices")
         if key == "plan":
             p.add_argument("--export", type=Path)
         if key == "images":
             p.add_argument("--readback", type=Path)
+        if key == "initboot":
+            p.add_argument("other", type=Path)
     a = cli.parse_args()
     if a.op == "copies":
-        same_files(a.folder,a.other)
+        same_files(a.folder,a.other,require_independent=not a.allow_same_media)
     elif a.op == "stock":
         for key, want in STOCK.items():
             need(digest(a.folder/key) == want, "stock reference mismatch")
@@ -213,6 +312,12 @@ def main():
         plan(a.folder,a.android,a.export)
     elif a.op == "compare":
         check_transition(snapshot(a.folder),snapshot(a.other),a.android)
+    elif a.op == "mock":
+        mock_snapshot(a.folder)
+    elif a.op == "apks":
+        apks(a.folder)
+    elif a.op == "initboot":
+        init_boot_pair(a.folder, a.other)
     else:
         images(a.folder,a.readback)
     print("OK:", a.op, "(offline checks only)")
