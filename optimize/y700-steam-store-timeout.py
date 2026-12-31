@@ -5,7 +5,12 @@ import re
 import time
 import urllib.request
 
-import websocket
+try:
+    import websocket
+    WS_ERROR = websocket.WebSocketException
+except ImportError:  # keep policy helpers importable for offline tests
+    websocket = None
+    WS_ERROR = OSError
 
 HOOK = r"""(()=>{
   if (location.origin !== 'https://steamloopback.host') return 'wait';
@@ -29,6 +34,48 @@ HOOK = r"""(()=>{
   return 'armed';
 })()"""
 LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+STORE_URL = re.compile(r"^https://store\.steampowered\.com/dynamicstore/userdata/(?:\?|$)")
+TIMEOUT_MS = 5000
+RESTORE_AFTER_MS = 65000
+STOP_STATES = ("armed", "already-ready", "unsupported")
+
+
+def eligible(resource, options=None):
+    """Same rule as the page hook: one plain store GET without its own signal."""
+    if not isinstance(resource, str) or not STORE_URL.match(resource):
+        return False
+    options = options or {}
+    method = options.get("method")
+    if method and str(method).upper() != "GET":
+        return False
+    if options.get("signal"):
+        return False
+    return True
+
+
+def next_step(status):
+    """After one attach attempt: stop on a definite answer, otherwise retry."""
+    return "stop" if status in STOP_STATES else "retry"
+
+
+class Window:
+    """Offline model of the hook lifecycle; mirrors the page script."""
+
+    def __init__(self, state="armed", now_ms=0):
+        self.state = state
+        self.expires = now_ms + RESTORE_AFTER_MS
+
+    def tick(self, now_ms):
+        if self.state == "armed" and now_ms >= self.expires:
+            self.state = "restored"
+        return self.state
+
+    def fetch(self, resource, options=None, now_ms=0):
+        self.tick(now_ms)
+        if self.state == "armed" and eligible(resource, options):
+            self.state = "restored"
+            return "bounded"
+        return "pass"
 
 
 def attach():
@@ -52,14 +99,17 @@ def attach():
 
 
 def main():
+    if websocket is None:
+        print("websocket-client missing. Kept default behavior.")
+        return
     deadline = time.monotonic() + 55
     while time.monotonic() < deadline:
         try:
             status = attach()
-            if status in ("armed", "already-ready", "unsupported"):
+            if next_step(status) == "stop":
                 print("Steam Store startup timeout:", status)
                 return
-        except (OSError, ValueError, websocket.WebSocketException):
+        except (OSError, ValueError, WS_ERROR):
             pass
         time.sleep(.15)
     print("Steam UI unavailable. Kept default behavior.")
