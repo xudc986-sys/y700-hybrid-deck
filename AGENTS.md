@@ -2,6 +2,8 @@
 
 先问清目标是否保留 Android。仅适用 TB321FU 国行 184，原厂 Android 在 B、目标 Armada 在 A。只做体验优化直接去 O0。不要全文读取仓库，也不要一次加载整本 RUNBOOK。
 
+已迁移到澎湃 B 的实验机单独看 [菜单案例](flash/menu.md)，不要沿用原厂布局。游戏模式触控见 [窗口工具栏](optimize/TOUCH.md)，配对电脑休眠见 [模拟测试](sleep/README.md)。
+
 ## 三个最短入口
 
 | 机况 | 第一条命令 | 从哪开始 |

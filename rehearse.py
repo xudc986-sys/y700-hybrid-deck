@@ -26,6 +26,7 @@ from test_flash import SlotPhases, WorkshopBoundaries, CopiesApksInitBoot, F5Sim
 from test_optimize import Controller, StoreLog, TimeoutPolicy, PerfCompare, Triage, PlayGuards
 from test_agent import DeckNext, HostCheck, RepositoryHygiene
 from test_deploy import DeployAssets
+from test_menu import MenuReplay
 
 
 def write_pair(folder,lun,table):

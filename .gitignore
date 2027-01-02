@@ -62,3 +62,16 @@
 !/tests/test_deploy.py
 /private/
 **/__pycache__/
+!/flash/menu.py
+!/flash/menu.md
+!/tests/test_menu.py
+!/optimize/TOUCH.md
+!/optimize/y700_desktop.py
+!/optimize/y700_pad.py
+!/optimize/y700_touch.py
+!/optimize/y700-desktop-touch.service
+!/optimize/test_y700_touch.py
+!/sleep/README.md
+!/sleep/Receiver.cs
+!/sleep/test_sleep.py
+!/sleep/y700_sleep.py
