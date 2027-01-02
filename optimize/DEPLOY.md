@@ -6,7 +6,7 @@
 
 | 仓库文件 | 平板常见位置 | 作用 |
 | --- | --- | --- |
-| [y700_gestures.py](y700_gestures.py) | `~/.local/bin/y700-gestures.py` | 游戏模式触屏手势完整版：单指底边上滑退出、两指下滑截图、三指轻点键盘，并按前台应用路由 wiliwili 搜索面板动作。仓库的 [gestures.py](gestures.py) 是只做识别的简化参考实现 |
+| [y700_gestures.py](y700_gestures.py) | `~/.local/bin/y700-gestures.py` | 游戏模式触屏手势完整版：支持[窗口工具栏](TOUCH.md)的前台应用优先接收返回或键盘动作，其他应用单指底边上滑退出、两指下滑截图、三指轻点键盘，并按前台应用路由 wiliwili 搜索面板动作。仓库的 [gestures.py](gestures.py) 是只做识别的简化参考实现 |
 | [test_y700_gestures.py](test_y700_gestures.py) | 只在本机运行 | 手势回放测试，无需设备：`python -B optimize/test_y700_gestures.py` |
 | [y700-performance.service](y700-performance.service) | `~/.config/systemd/user/y700-performance.service` | Steam/Plasma 会话启动约 12 秒后调用系统已有的 `/usr/bin/armada-power profile Performance` 并回读校验；单次服务，失败不重启整机 |
 | [bili_launch.py](bili_launch.py) | `~/.local/lib/y700-bili-voice/bili_launch.py` | wiliwili（B 站 Flatpak）启动包装：私有 Sway/Xwayland 会话、搜索模式设置与回退记录 |

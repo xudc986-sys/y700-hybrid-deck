@@ -1,0 +1,17 @@
+[Unit]
+Description=Y700 touch controls for ChatGPT and WorkBuddy
+PartOf=gamescope-session-plus@steam.service
+After=gamescope-session-plus@steam.service y700-gestures.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Environment=DISPLAY=:0 GAMESCOPE_WAYLAND_DISPLAY=gamescope-primary
+ExecStart=/usr/bin/python3 -IBu %h/.local/bin/y700_desktop.py
+Restart=on-failure
+RestartSec=4
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=gamescope-session-plus@steam.service

@@ -15,7 +15,7 @@ import time
 
 HOME = Path.home()
 PANEL = '/dev/input/by-path/platform-a90000.spi-cs-0-event'
-PICTURES = HOME / 'Pictures/图库/照片/02 屏幕截图'
+PICTURES = HOME / 'Pictures/Screenshots'
 W, H = 2560, 1600
 APP = 'GAMESCOPE_FOCUSED_APP'
 WINDOW = 'GAMESCOPE_FOCUSED_WINDOW'
@@ -254,10 +254,48 @@ def bili_action(action, target):
         return False
 
 
+def touch_action(action, target):
+    """Only the corresponding foreground shell can opt in to the new gestures."""
+    app, win, pid, display = target
+    if action not in ('exit', 'outer-edge', 'two-finger', 'keyboard'):
+        return False
+    if win & 0x80000000:
+        if app != HUB_ID or action == 'keyboard':
+            return False
+        if not hasattr(os, 'getuid'):
+            return False
+        path = bytes(1) + f'y700-frame-{os.getuid()}-{pid}'.encode()
+    elif display == ':0':
+        path = str(Path(os.environ.get('XDG_RUNTIME_DIR', '/run/user')) / f'y700-touch-{pid}-{win}.sock')
+    else:
+        return False
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+            s.settimeout(.12)
+            s.sendto({'exit': b'back', 'keyboard': b'keyboard'}.get(action, b'skip'), path)
+        return True
+    except (FileNotFoundError, ConnectionRefusedError):
+        return False
+    except OSError:
+        # A busy toolbar must not turn a back gesture into a window close.
+        return True
+
+
+def gesture_name(action, swipe):
+    if action == 'shot':
+        return 'two-finger'
+    if action == 'exit' and abs(next(iter(swipe.paths.values()))[0] - W/2) > 170:
+        return 'outer-edge'
+    return action
+
+
 def perform(action, target):
     if not target or foreground(overlay=action=='hide')!=target:
         return
     app,win,pid,display = target
+    if touch_action(action, target):
+        return
+    action = {'outer-edge':'exit', 'two-finger':'shot'}.get(action, action)
     if bili_action(action, target):
         return
     if action == 'shot':
@@ -310,6 +348,8 @@ def listen():
                     if not action or (worker is not None and worker.poll() is None):
                         continue
                     dest = target
+                    if dest:
+                        action = gesture_name(action, swipe)
                     if not dest and action in ('keyboard','exit'):
                         action,dest = 'hide',foreground(overlay=True)
                     if dest:
